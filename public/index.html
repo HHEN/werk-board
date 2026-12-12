@@ -834,7 +834,7 @@ $("days").addEventListener("click", e => { const b = e.target.closest(".day"); i
 $("prevWk").onclick = () => goWeek(-1);
 $("nextWk").onclick = () => goWeek(1);
 $("refresh").onclick = () => load(true);
-$("tabSel").onchange = e => { S.tab = e.target.value; store.set("werk:tab", S.tab); showTab(); };
+$("tabSel").onchange = e => { S.tab = e.target.value; store.set("werk:tabPick", { tab: S.tab, at: Date.now() }); showTab(); };
 
 // swipe on the header (week bar + day strip) = previous / next week, same weekday
 function goWeek(step){
@@ -903,7 +903,10 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 (async function boot(){
-  S.tab = store.get("werk:tab") || "Fall 2026";
+  // Open the newest cycle by default; a tab picked by hand sticks for 12 hours
+  const pick = store.get("werk:tabPick");
+  const manual = pick && Date.now() - pick.at < 12 * 3600e3;
+  S.tab = manual ? pick.tab : (store.get("werk:newest") || "Winter 2026");
   S.tabs = [S.tab]; fillTabs();
   showTab();
   loadMaxes();
@@ -911,7 +914,8 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").cat
     const j = await api({ list: "tabs" });
     if (j.tabs && j.tabs.length){
       S.tabs = j.tabs;
-      if (!S.tabs.includes(S.tab)){ S.tab = S.tabs[0]; showTab(); }
+      store.set("werk:newest", S.tabs[0]);
+      if (!S.tabs.includes(S.tab) || (!manual && S.tab !== S.tabs[0])){ S.tab = S.tabs[0]; showTab(); }
       fillTabs();
     }
   } catch (e) {}
