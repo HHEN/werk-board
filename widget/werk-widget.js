@@ -1,5 +1,6 @@
 // CheezyWednesday Programming — iOS home screen widget (Scriptable app)
-// Shows today's workout from werk-board.vercel.app. Small, medium and large sizes.
+// Shows today's workout from werk-board.vercel.app. Home screen: small, medium, large.
+// Lock screen: rectangular, inline, circular (long-press lock screen > Customize > add widget > Scriptable).
 // Runs one week ahead of class, like the app: on the test week you see the next class week.
 // Optional widget parameter: "class" = show the class week instead of the test week.
 
@@ -82,14 +83,46 @@ function wodBlock(stack, label, text, color, lines, size) {
   stack.addSpacer(6);
 }
 
+
+// Lock screen: the metcon, not the strength block (E2.5Mx4 ... → show WOD B)
+function mainWod(A, B) {
+  const isStrength = t => /^E\d|^\d+\s*min window|^Skill|^Plyo/i.test(t || "");
+  return (A && !(isStrength(A) && B)) ? A : (B || A || "");
+}
+const lines = t => (t || "").split("\n").map(s => s.trim()).filter(Boolean);
+
+function accessory(w, fam, hit, data) {
+  w.url = APP;
+  if (!hit) {
+    if (fam === "accessoryCircular") { w.addAccessoryWidgetBackground = true; addText(w, "WOD", Font.boldSystemFont(12), Color.white()).centerAlignText(); }
+    else addText(w, data ? "Werk · rest day" : "Werk · no connection", Font.systemFont(12), Color.white(), 2);
+    return w;
+  }
+  const { w: wk, di } = hit;
+  const A = (wk.rows["wod a"] || [])[di], B = (wk.rows["wod b"] || [])[di];
+  const L = lines(mainWod(A, B));
+  if (fam === "accessoryInline") {
+    addText(w, `${DAYS[di]} · ${L[0] || "Rest"}`, Font.systemFont(12), Color.white(), 1);
+  } else if (fam === "accessoryCircular") {
+    w.addAccessoryWidgetBackground = true;
+    const t1 = addText(w, DAYS[di], Font.boldSystemFont(14), Color.white(), 1); t1.centerAlignText();
+    const t2 = addText(w, `Wk ${wk.no}`, Font.systemFont(10), Color.white(), 1); t2.centerAlignText();
+  } else {
+    addText(w, `Wk ${wk.no} · ${DAYS[di]} · ${L[0] || "Rest"}`, Font.boldSystemFont(13), Color.white(), 1);
+    addText(w, L.slice(1).join(" · "), Font.systemFont(12), Color.white(), 2);
+  }
+  return w;
+}
+
 async function build() {
   const fam = config.widgetFamily || "large";
   const ahead = (args.widgetParameter || "").trim().toLowerCase() === "class" ? 0 : AHEAD;
   const data = await load();
   const w = new ListWidget();
+  w.refreshAfterDate = addDays(new Date(new Date().setHours(0, 5, 0, 0)), 1);
+  if (fam.startsWith("accessory")) return accessory(w, fam, data && pickToday(data, ahead), data);
   w.backgroundColor = BG; w.url = APP;
   w.setPadding(12, 14, 12, 14);
-  w.refreshAfterDate = addDays(new Date(new Date().setHours(0, 5, 0, 0)), 1);
 
   const hit = data && pickToday(data, ahead);
   if (!hit) {
