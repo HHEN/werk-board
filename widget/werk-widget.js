@@ -1,6 +1,6 @@
 // CheezyWednesday Programming — iOS home screen widget (Scriptable app)
 // Shows today's workout from werk-board.vercel.app. Home screen: small, medium, large.
-// Lock screen: rectangular, inline, circular (long-press lock screen > Customize > add widget > Scriptable).
+// Lock screen: rectangular, inline, circular (app icon) (long-press lock screen > Customize > add widget > Scriptable).
 // Runs one week ahead of class, like the app: on the test week you see the next class week.
 // Optional widget parameter: "class" = show the class week instead of the test week.
 
@@ -91,8 +91,25 @@ function mainWod(A, B) {
 }
 const lines = t => (t || "").split("\n").map(s => s.trim()).filter(Boolean);
 
+
+// Lock screen circular widget: the app icon (two rings on straps), drawn here so it works offline
+function ringsIcon() {
+  const ctx = new DrawContext();
+  ctx.size = new Size(100, 100); ctx.opaque = false; ctx.respectScreenScale = true;
+  ctx.setFillColor(Color.white());
+  ctx.fillRect(new Rect(37, 4, 6, 37)); ctx.fillRect(new Rect(57, 4, 6, 37));
+  ctx.setStrokeColor(Color.white()); ctx.setLineWidth(7);
+  ctx.strokeEllipse(new Rect(22, 41, 36, 36)); ctx.strokeEllipse(new Rect(42, 41, 36, 36));
+  return ctx.getImage();
+}
+
 function accessory(w, fam, hit, data) {
   w.url = APP;
+  if (fam === "accessoryCircular") {
+    w.addAccessoryWidgetBackground = true;
+    const img = w.addImage(ringsIcon()); img.centerAlignImage(); img.imageSize = new Size(44, 44);
+    return w;
+  }
   if (!hit) {
     if (fam === "accessoryCircular") { w.addAccessoryWidgetBackground = true; addText(w, "WOD", Font.boldSystemFont(12), Color.white()).centerAlignText(); }
     else addText(w, data ? "Werk · rest day" : "Werk · no connection", Font.systemFont(12), Color.white(), 2);
