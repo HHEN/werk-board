@@ -1,7 +1,8 @@
-// Weekly feedback notes for Claude, in the same Upstash Redis store as the scores.
-// GET  /api/feedback                    -> { feedback: { "Fall 2026|8": "text", ... } }
-// GET  /api/feedback?week=Fall%202026%7C8 -> { feedback: "text" }
-// POST /api/feedback {week, text}       -> { ok: true }
+// Feedback notes for Claude, one per day, in the same Upstash Redis store as the scores.
+// Key: "<tab>|<week>|<Day>", e.g. "Winter 2026|4|Monday" (older keys "<tab>|<week>" are weekly notes).
+// GET  /api/feedback                                -> { feedback: { "Winter 2026|4|Monday": "text", ... } }
+// GET  /api/feedback?week=Winter%202026%7C4%7CMonday -> { feedback: "text" }
+// POST /api/feedback {week, text}                   -> { ok: true }   (week = the key above)
 const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const KEY = "feedback";

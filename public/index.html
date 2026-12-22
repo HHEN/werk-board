@@ -417,7 +417,8 @@ function render(){
   S.mixes = mA && mB ? mixHTML(A, "WOD A") + mixHTML(B, sunday ? "Workout" : "WOD B") : (mA || mB);
   S.loadWarn = "";
   if (N || S.mixes || S.loadWarn || (CX && (A || B))) html += slab("n","!", "Notes", N, true, w);
-  if (S.di === 6) html += feedbackSlab(w) + publishSlab();
+  if (A || B) html += feedbackSlab(w, S.di);
+  if (S.di === 6) html += publishSlab();
   $("main").innerHTML = html;
   loadScores(w);
   $("foot").textContent = S.updated ? `Updated from the sheet ${new Date(S.updated).toLocaleString("de-DE",{weekday:"short",hour:"2-digit",minute:"2-digit"})}` : "";
@@ -560,7 +561,8 @@ const warmSlab = text => {
   if (/^\d+\s?min$/i.test(lines[0].trim())){ head += " · " + lines.shift().trim(); }
   return `<section class="slab warm"><div class="plate w" aria-hidden="true">W</div><div class="slab-body"><div class="slab-label">${esc(head)}</div><div class="wod">${lines.map(esc).join("\n")}</div></div></section>`;
 };
-// ---- Sunday feedback for Claude (one note per week, via /api/feedback; falls back to this phone) ----
+// ---- Feedback for Claude, one note per day (key "<tab>|<week>|<Day>", via /api/feedback; falls back to this phone) ----
+const fbId = (w, di) => `${weekId(w)}|${DAY_NAMES[di]}`;
 S.feedback = {};
 const fbLoaded = new Set();
 // ---- Sunday: approve next week and send it to the CrossFit Werk app (via /api/publish) ----
@@ -598,11 +600,11 @@ $("main").addEventListener("click", async e => {
   catch (err) { p.error = err.message || "No connection."; }
   p.busy = false; render();
 });
-function feedbackSlab(w){
-  const id = weekId(w);
+function feedbackSlab(w, di){
+  const id = fbId(w, di);
   if (!fbLoaded.has(id)) loadFeedback(id);
   const v = S.feedback[id] ?? (store.get("fb:"+id) || "");
-  return `<section class="slab fb"><div class="plate f" aria-hidden="true">✎</div><div class="slab-body"><div class="slab-row"><label class="slab-label" for="fbText">Feedback for Claude · Week ${w.no}</label><span class="st" id="fbSt"></span></div><textarea id="fbText" rows="5" maxlength="5000" placeholder="How did the week feel? Too easy, too long, movements you missed, anything for next week…">${esc(v)}</textarea><div class="fb-row"><button class="score-btn" id="fbCopy" type="button">Copy for chat</button></div></div></section>`;
+  return `<section class="slab fb"><div class="plate f" aria-hidden="true">✎</div><div class="slab-body"><div class="slab-row"><label class="slab-label" for="fbText">Feedback for Claude · ${DAY_NAMES[di]}</label><span class="st" id="fbSt"></span></div><textarea id="fbText" rows="3" maxlength="2000" placeholder="How did today feel? Your time, too long or short, too heavy or light, movements that didn't work…">${esc(v)}</textarea><div class="fb-row"><button class="score-btn" id="fbCopy" type="button">Copy for chat</button></div></div></section>`;
 }
 async function loadFeedback(id){
   fbLoaded.add(id);
@@ -611,13 +613,13 @@ async function loadFeedback(id){
     if (r.ok){ const j = await r.json(); S.feedback[id] = j.feedback || store.get("fb:"+id) || ""; }
   } catch (e) {}
   const ta = $("fbText");
-  if (ta && document.activeElement !== ta && S.weeks[S.wi] && weekId(S.weeks[S.wi]) === id) ta.value = S.feedback[id] ?? ta.value;
+  if (ta && document.activeElement !== ta && S.weeks[S.wi] && fbId(S.weeks[S.wi], S.di) === id) ta.value = S.feedback[id] ?? ta.value;
 }
 let fbTimer = null;
 $("main").addEventListener("input", e => {
   if (e.target.id !== "fbText") return;
   const w = S.weeks[S.wi]; if (!w) return;
-  const id = weekId(w), text = e.target.value;
+  const id = fbId(w, S.di), text = e.target.value;
   S.feedback[id] = text; store.set("fb:"+id, text);
   $("fbSt").textContent = "…";
   clearTimeout(fbTimer);
@@ -631,7 +633,7 @@ $("main").addEventListener("input", e => {
 $("main").addEventListener("click", async e => {
   if (e.target.id !== "fbCopy") return;
   const w = S.weeks[S.wi]; const ta = $("fbText");
-  const txt = `Feedback ${S.tab} week ${w.no}:\n${ta.value}`;
+  const txt = `Feedback ${S.tab} week ${w.no} ${DAY_NAMES[S.di]}:\n${ta.value}`;
   try { await navigator.clipboard.writeText(txt); e.target.textContent = "Copied"; }
   catch (err) { ta.select(); e.target.textContent = "Selected, copy it"; }
   setTimeout(() => { e.target.textContent = "Copy for chat"; }, 1500);
