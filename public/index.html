@@ -604,7 +604,7 @@ function feedbackSlab(w, di){
   const id = fbId(w, di);
   if (!fbLoaded.has(id)) loadFeedback(id);
   const v = S.feedback[id] ?? (store.get("fb:"+id) || "");
-  return `<section class="slab fb"><div class="plate f" aria-hidden="true">✎</div><div class="slab-body"><div class="slab-row"><label class="slab-label" for="fbText">Feedback for Claude · ${DAY_NAMES[di]}</label><span class="st" id="fbSt"></span></div><textarea id="fbText" rows="3" maxlength="2000" placeholder="How did today feel? Your time, too long or short, too heavy or light, movements that didn't work…">${esc(v)}</textarea><div class="fb-row"><button class="score-btn" id="fbCopy" type="button">Copy for chat</button></div></div></section>`;
+  return `<section class="slab fb"><div class="plate f" aria-hidden="true">✎</div><div class="slab-body"><div class="slab-row"><label class="slab-label" for="fbText">Feedback for Claude · ${DAY_NAMES[di]}</label><span class="st" id="fbSt"></span></div><textarea id="fbText" rows="3" maxlength="2000" placeholder="How did today feel? Your time, too long or short, too heavy or light, movements that didn't work…">${esc(v)}</textarea><div class="fb-row"><button class="score-btn" id="fbSave" type="button">Save</button></div></div></section>`;
 }
 async function loadFeedback(id){
   fbLoaded.add(id);
@@ -623,20 +623,28 @@ $("main").addEventListener("input", e => {
   S.feedback[id] = text; store.set("fb:"+id, text);
   $("fbSt").textContent = "…";
   clearTimeout(fbTimer);
-  fbTimer = setTimeout(async () => {
-    try {
-      const r = await fetch("/api/feedback", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ week:id, text }) });
-      $("fbSt").textContent = r.ok ? "Saved" : r.status === 501 ? "Saved on this phone" : "Not saved";
-    } catch (err) { $("fbSt").textContent = "Offline, on phone"; }
-  }, 800);
+  fbTimer = setTimeout(() => saveFeedback(id, text), 800);
 });
+async function saveFeedback(id, text){
+  let msg;
+  try {
+    const r = await fetch("/api/feedback", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ week:id, text }) });
+    msg = r.ok ? "Saved" : r.status === 501 ? "Saved on this phone" : "Not saved";
+  } catch (err) { msg = "Offline, on phone"; }
+  if ($("fbSt")) $("fbSt").textContent = msg;
+  return msg;
+}
 $("main").addEventListener("click", async e => {
-  if (e.target.id !== "fbCopy") return;
-  const w = S.weeks[S.wi]; const ta = $("fbText");
-  const txt = `Feedback ${S.tab} week ${w.no} ${DAY_NAMES[S.di]}:\n${ta.value}`;
-  try { await navigator.clipboard.writeText(txt); e.target.textContent = "Copied"; }
-  catch (err) { ta.select(); e.target.textContent = "Selected, copy it"; }
-  setTimeout(() => { e.target.textContent = "Copy for chat"; }, 1500);
+  if (e.target.id !== "fbSave") return;
+  const w = S.weeks[S.wi]; if (!w) return;
+  const id = fbId(w, S.di), text = $("fbText").value, btn = e.target;
+  if (!text.trim() && S.feedback[id] === undefined) return; // note not loaded yet: don't wipe it
+  clearTimeout(fbTimer);
+  S.feedback[id] = text; store.set("fb:"+id, text);
+  btn.disabled = true; btn.textContent = "Saving…";
+  const msg = await saveFeedback(id, text);
+  btn.disabled = false; btn.textContent = msg === "Saved" ? "Saved ✓" : "Try again";
+  if (msg === "Saved") setTimeout(() => { btn.textContent = "Save"; }, 1500);
 });
 
 // ---- VO2 max <-> muscle endurance: how many movements share one function (Movement Checklist 2025) ----
