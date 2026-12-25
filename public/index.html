@@ -604,7 +604,7 @@ function feedbackSlab(w, di){
   const id = fbId(w, di);
   if (!fbLoaded.has(id)) loadFeedback(id);
   const v = S.feedback[id] ?? (store.get("fb:"+id) || "");
-  return `<section class="slab fb"><div class="plate f" aria-hidden="true">✎</div><div class="slab-body"><div class="slab-row"><label class="slab-label" for="fbText">Feedback for Claude · ${DAY_NAMES[di]}</label><span class="st" id="fbSt"></span></div><textarea id="fbText" rows="3" maxlength="2000" placeholder="How did today feel? Your time, too long or short, too heavy or light, movements that didn't work…">${esc(v)}</textarea><div class="fb-row"><button class="score-btn" id="fbSave" type="button">Send to Coach</button></div></div></section>`;
+  return `<section class="slab fb"><div class="plate f" aria-hidden="true">✎</div><div class="slab-body"><div class="slab-row"><label class="slab-label" for="fbText">Feedback for Claude · ${DAY_NAMES[di]}</label><span class="st" id="fbSt"></span></div><textarea id="fbText" rows="3" maxlength="2000" placeholder="How did today feel? Your time, too long or short, too heavy or light, movements that didn't work…">${esc(v)}</textarea><div class="score-hint pub-err" id="fbErr" hidden></div><input class="pub-code" id="fbCode" type="password" autocomplete="off" placeholder="Publish code" aria-label="Publish code" hidden><div class="fb-row"><button class="score-btn" id="fbSave" type="button">Send to Coach</button></div></div></section>`;
 }
 async function loadFeedback(id){
   fbLoaded.add(id);
@@ -641,10 +641,23 @@ $("main").addEventListener("click", async e => {
   if (!text.trim() && S.feedback[id] === undefined) return; // note not loaded yet: don't wipe it
   clearTimeout(fbTimer);
   S.feedback[id] = text; store.set("fb:"+id, text);
-  btn.disabled = true; btn.textContent = "Sending…";
+  const inp = $("fbCode"), err = $("fbErr"), code = inp.value.trim() || store.get("publishCode") || "";
+  const fail = (m) => { err.textContent = m; err.hidden = false; };
+  err.hidden = true; btn.disabled = true; btn.textContent = "Sending…";
   const msg = await saveFeedback(id, text);
-  btn.disabled = false; btn.textContent = msg === "Saved" ? "Sent ✓" : "Try again";
-  if (msg === "Saved") setTimeout(() => { btn.textContent = "Send to Coach"; }, 1500);
+  let label = msg === "Saved" ? "Saved ✓" : "Try again";
+  if (msg === "Saved" && text.trim()){
+    try {
+      const r = await fetch("/api/send", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ week:id, text, code }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok){ label = "Sent ✓"; if (code) store.set("publishCode", code); inp.hidden = true; inp.value = ""; }
+      else if (j.code === "bad_code"){ label = "Send to Coach"; inp.hidden = false; fail(code ? "Wrong code." : "Enter the publish code once."); }
+      else if (j.code === "not_set_up") fail("Saved. The automatic sheet update isn't connected yet.");
+      else fail("Saved, but not sent. " + (PUB_ERR[j.code] || "Try again."));
+    } catch (e2) { fail("Saved, but not sent. No connection."); }
+  }
+  btn.disabled = false; btn.textContent = label;
+  setTimeout(() => { btn.textContent = "Send to Coach"; }, 2500);
 });
 
 // ---- VO2 max <-> muscle endurance: how many movements share one function (Movement Checklist 2025) ----
