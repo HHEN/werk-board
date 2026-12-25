@@ -35,7 +35,7 @@ Tap **1RM** in the header to enter Pia's and Henning's 1RMs (kg). Any line with 
 
 ## Feedback (every day)
 
-Every programmed day shows a "Feedback for Claude" box under the notes: one note per day, autosaved via `api/feedback.js` (same Upstash store), key `<tab>|<week>|<Day>` (e.g. `Winter 2026|4|Monday`). `GET /api/feedback` returns all notes (older weekly notes have the key `<tab>|<week>`), `?week=<key>` one note. The "Save" button saves the note right away.
+Every programmed day shows a "Feedback for Claude" box under the notes: one note per day, autosaved via `api/feedback.js` (same Upstash store), key `<tab>|<week>|<Day>` (e.g. `Winter 2026|4|Monday`). `GET /api/feedback` returns all notes (older weekly notes have the key `<tab>|<week>`), `?week=<key>` one note. The "Send to Coach" button saves the note right away.
 
 ## Approve for CrossFit Werk (Sundays)
 
