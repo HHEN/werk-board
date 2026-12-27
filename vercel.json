@@ -1,4 +1,10 @@
 {
   "buildCommand": "sh scripts/set-site-url.sh",
-  "outputDirectory": "public"
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/week",
+      "destination": "/api/week"
+    }
+  ]
 }

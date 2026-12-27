@@ -48,3 +48,7 @@ On explosive days (focus Expl / Plyo, the B-week Fridays), plyo movements in WOD
 ## iPhone widget
 
 `widget/werk-widget.js` (also served at `/widget.js`) is a Scriptable widget showing today's workout. It follows the app's one-week-ahead schedule; widget parameter `class` shows the class week instead.
+
+## Week as plain text (for AI assistants)
+
+`/week` serves the week Henning and Pia are training now as plain text, so any AI assistant can read it from the link. `/week?next=1`, `/week?week=5`, `&tab=Fall%202026` and `&format=json` are also supported. It reads `data.json` and `warmups.json`, so it changes whenever the app does.
