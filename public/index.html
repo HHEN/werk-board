@@ -650,7 +650,7 @@ $("main").addEventListener("click", async e => {
     try {
       const r = await fetch("/api/send", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ week:id, text, code }) });
       const j = await r.json().catch(() => ({}));
-      if (r.ok){ label = "Sent ✓"; if (code) store.set("publishCode", code); inp.hidden = true; inp.value = ""; }
+      if (r.ok){ label = j.fired ? "Sent ✓" : "Sent ✓ · sheet tonight"; if (code) store.set("publishCode", code); inp.hidden = true; inp.value = ""; }
       else if (j.code === "bad_code"){ label = "Send to Coach"; inp.hidden = false; fail(code ? "Wrong code." : "Enter the publish code once."); }
       else if (j.code === "not_set_up") fail("Saved. The automatic sheet update isn't connected yet.");
       else fail("Saved, but not sent. " + (PUB_ERR[j.code] || "Try again."));
